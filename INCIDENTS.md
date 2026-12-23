@@ -9,3 +9,7 @@
 **Fix:** The start of the range now has the `+05:30` offset too, so the server's timezone no longer matters. I also corrected the README note about the clock.
 
 **Test:** `test/digest.test.js` sets the timezone to UTC and checks leads on both edges of the IST day.
+
+## Other changes
+
+- `npm test` failed on Node 22, which the README lists as supported, because that version treats `test/` as a file to run. The script now uses `test/*.test.js`.

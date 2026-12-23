@@ -30,6 +30,21 @@
 
 **Tests:** `test/lead-list.test.js` checks that listing 50 leads takes as many queries as listing 1. It counts queries because timings vary between machines. A second test checks that the owner names and note counts are still right, including for leads with no owner or notes. That one also passed before the fix.
 
+## 4. A sales manager can see Accounts leads
+
+**How I found it:** The comment at the top of `server/lib/access.js` says a manager sees every lead in their team, but the code below it gave managers the same unrestricted access as admins. I then checked every route that reads a lead and found that only the list used this rule. Opening a lead or adding a note only checked that the user was signed in.
+
+**Cause:** `leadScope` treated managers as admins, so the list showed them both teams. Separately, `GET /api/leads/:id` and `POST /api/leads/:id/notes` looked leads up by id alone, so any user, including a member, could reach any lead by changing the number in the URL.
+
+**Fix:** Managers are now limited to their own team. Both single-lead routes look the lead up through `findLead`, which applies `leadScope`. A lead outside the user's scope returns 404, the same as one that does not exist, so the response does not reveal which ids are real.
+
+**Tests:** `test/access.test.js` checks all three routes as an admin, a manager and a member, against their own, a colleague's, an unassigned and an Accounts lead.
+
 ## Other changes
 
 - `npm test` failed on Node 22, which the README lists as supported, because that version treats `test/` as a file to run. The script now uses `test/*.test.js`.
+
+## Noticed but not changed
+
+- `POST /api/internal/digest` has no authentication, and its response lists leads from both teams. The scheduler and the dashboard button both call it, so locking it down needs a decision on how each should sign in.
+- The API trusts the `x-user-id` header, so anyone who can reach it can act as any user. The README describes this as the current design, but the access rules only hold once there is a real login.

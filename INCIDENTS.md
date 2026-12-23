@@ -20,6 +20,16 @@
 
 **Tests:** `test/stats.test.js` checks that two copies sharing a database give the same count, and that the count starts at midnight IST.
 
+## 3. The leads list takes several seconds to load
+
+**How I found it:** `GET /api/leads` ran queries inside a loop over the leads. I counted them on the seed data, adding a 10 ms wait to each query to match the round trip in the README. The list of 400 leads took 669 queries and about 8.4 seconds.
+
+**Cause:** After loading the leads, the code ran one query per lead for its note count, plus another for the owner's name if it had one. The time grew with every new lead. Locally each query takes well under a millisecond, so the page still felt fast.
+
+**Fix:** One query now loads the leads with their owner names and note counts. The same request takes 2 queries (one of them looks up the signed-in user) and about 50 ms.
+
+**Tests:** `test/lead-list.test.js` checks that listing 50 leads takes as many queries as listing 1. It counts queries because timings vary between machines. A second test checks that the owner names and note counts are still right, including for leads with no owner or notes. That one also passed before the fix.
+
 ## Other changes
 
 - `npm test` failed on Node 22, which the README lists as supported, because that version treats `test/` as a file to run. The script now uses `test/*.test.js`.

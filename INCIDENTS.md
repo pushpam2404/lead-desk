@@ -40,6 +40,18 @@
 
 **Tests:** `test/access.test.js` checks all three routes as an admin, a manager and a member, against their own, a colleague's, an unassigned and an Accounts lead.
 
+## 5. Notes on every lead show up empty
+
+**How I found it:** The lead page reads `notes.content`, a column added by migration `003`. That migration is meant to copy the old `body` text into `content`, so I checked its `WHERE` clause.
+
+**Cause:** The copy ran with `WHERE content IS NOT NULL`. The column had just been added, so it was NULL on every row and nothing was copied. The notes were not lost: the text is still in `body`. Notes added after the migration were fine because the app writes both columns.
+
+**Fix:** `003` has already run in production, so editing it would do nothing there. I added `004_backfill_notes_content.sql`, which copies `body` into `content` only where `content` is NULL, so newer notes are not overwritten. The seed script had the same symptom because it only filled `body`, so it now fills both.
+
+**Tests:** `test/notes.test.js` repeats the production order: it adds a note, runs `003`, adds a newer note, then runs the remaining migrations and checks both notes through the API. A second test runs the seed script and checks that no note is empty.
+
+**When deploying:** `body` must not be dropped until `004` has run, because it holds the only copy of the older notes.
+
 ## Other changes
 
 - `npm test` failed on Node 22, which the README lists as supported, because that version treats `test/` as a file to run. The script now uses `test/*.test.js`.

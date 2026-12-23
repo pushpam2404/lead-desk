@@ -10,6 +10,16 @@
 
 **Test:** `test/digest.test.js` sets the timezone to UTC and checks leads on both edges of the IST day.
 
+## 2. "Leads today" drops back to zero
+
+**How I found it:** `/api/stats` returned a variable, `leadsToday`, that was created inside `createApp` and never read from the database. The README says Lambda runs several copies of the API and shuts idle ones down. I started two copies on one database and sent a lead to the first. The first reported 1 and the second reported 0.
+
+**Cause:** Each copy of the API kept its own count in memory. The number on the dashboard depended on which copy answered, and a newly started copy always began at zero. A laptop runs a single long-lived process, so the count looked right there until a restart. The daily reset also used the server's local date, which on Lambda changes at 5:30 AM IST, and it only happened when a new lead arrived.
+
+**Fix:** I removed the variable. `/api/stats` now counts today's leads in the database. "Today" is the IST day, worked out by `istDay`, which the daily summary uses too.
+
+**Tests:** `test/stats.test.js` checks that two copies sharing a database give the same count, and that the count starts at midnight IST.
+
 ## Other changes
 
 - `npm test` failed on Node 22, which the README lists as supported, because that version treats `test/` as a file to run. The script now uses `test/*.test.js`.

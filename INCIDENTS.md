@@ -1,0 +1,11 @@
+# Incidents
+
+## 1. Late-night leads missing from the morning summary
+
+**How I found it:** The summary takes its date range from `digestWindow` in `server/lib/digest.js`. The end of the range had an explicit `+05:30` offset, but the start did not, so the start depended on the server's timezone. I ran the test with the timezone set to UTC and the leads from 12:00 AM and 1:30 AM IST were left out.
+
+**Cause:** The code and the README both assumed that a Lambda in Mumbai runs on IST. The region does not set the clock: Lambda uses UTC by default everywhere. "Midnight" was therefore 00:00 UTC, which is 5:30 AM IST, and every lead between midnight and 5:30 AM was skipped. The next day's summary starts even later, so those leads never appeared in any summary. On a laptop set to IST the two midnights match, which hides the bug.
+
+**Fix:** The start of the range now has the `+05:30` offset too, so the server's timezone no longer matters. I also corrected the README note about the clock.
+
+**Test:** `test/digest.test.js` sets the timezone to UTC and checks leads on both edges of the IST day.

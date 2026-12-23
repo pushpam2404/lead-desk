@@ -1,3 +1,6 @@
+import { copyFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { openDb, migrate } from '../server/db.js';
 import { createApp } from '../server/app.js';
 import { createMailer } from '../server/lib/mailer.js';
@@ -32,4 +35,14 @@ export function addUser(db, { id, role, team }) {
     role,
     team,
   );
+}
+
+// Applies migrations up to and including lastFile, to set up data as it was before a later one.
+export function migrateThrough(db, lastFile) {
+  const dir = mkdtempSync(join(tmpdir(), 'lead-desk-'));
+  for (const file of readdirSync('server/migrations')) {
+    if (file <= lastFile) copyFileSync(join('server/migrations', file), join(dir, file));
+  }
+  migrate(db, dir);
+  rmSync(dir, { recursive: true });
 }

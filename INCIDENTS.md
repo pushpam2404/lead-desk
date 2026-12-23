@@ -52,6 +52,22 @@
 
 **When deploying:** `body` must not be dropped until `004` has run, because it holds the only copy of the older notes.
 
+## 6. Thank-you message sent twice and duplicate leads
+
+**How I found it:** The README says mobile users often tap Send more than once. The form already sends the same `submission_id` for every tap until one succeeds, and the API saved that id, but nothing ever checked it. Posting the same submission three times gave three leads and three emails.
+
+**Cause:** Neither the route nor the database treated `submission_id` as unique, so every request was handled as a new enquiry. The route also waited for the email to be sent before saving the lead, so even a check for an existing lead could have missed a second tap that arrived during that wait.
+
+**Fix:**
+- `005_unique_submission_id.sql` adds a unique index on `submission_id`. The database has to enforce this, because two taps can reach two different copies of the API at the same moment.
+- The route saves the lead first and sends the email only if a new row was added. A repeat gets the id of the existing lead and no second email.
+- The index cannot be created while duplicates exist, so the migration merges them first. It moves their notes to the earliest lead, fills in the owner if only a copy has one, and deletes the copies. If both have an owner, the earliest lead keeps its own.
+- An enquiry with no `submission_id`, or an empty one, is always saved as a new lead.
+
+**Tests:** `test/duplicates.test.js` sends the same submission to two copies of the API at once and then retries it. Other tests cover enquiries without an id and the merging of existing duplicates.
+
+**Trade-offs:** If the email fails after the lead is saved, a retry does not send it again. I preferred a missing thank-you to a lost lead. The migration deletes rows, so the database should be backed up before it runs.
+
 ## Other changes
 
 - `npm test` failed on Node 22, which the README lists as supported, because that version treats `test/` as a file to run. The script now uses `test/*.test.js`.
